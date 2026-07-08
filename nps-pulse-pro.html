@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pulse — платформа выявления и решения болей клиентов по NPS</title>
+<style>
+:root{
+  --bg:#f3f5f9;
+  --surface:#ffffff;
+  --surface-2:#f8f9fc;
+  --border:#e3e7ef;
+  --text:#181c28;
+  --text-muted:#6b7280;
+  --text-faint:#98a0ae;
+  --primary:#3457e8;
+  --primary-dark:#2540b8;
+  --primary-light:#eaefff;
+  --success:#1a9c6e;
+  --success-light:#e5f7ef;
+  --warning:#c8850c;
+  --warning-light:#fdf3e0;
+  --danger:#d33e4c;
+  --danger-light:#fbe8ea;
+  --radius:12px;
+  --radius-sm:8px;
+  --shadow:0 1px 2px rgba(20,24,40,.04), 0 4px 16px rgba(20,24,40,.05);
+  --shadow-lg:0 12px 40px rgba(20,24,40,.16);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-size:14px;
+  line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{margin:0;font-weight:650}
+p{margin:0}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px}
+a{color:inherit}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#d7dbe4;border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- layout ---------- */
+#app{min-height:100vh;display:flex;flex-direction:column}
+.topbar{
+  display:flex;align-items:center;gap:20px;
+  padding:12px 24px;background:var(--surface);
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:40;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:16px;white-space:nowrap}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 4px var(--primary-light)}
+.role-switch{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px}
+.role-switch button{
+  border:none;background:transparent;padding:8px 14px;border-radius:8px;
+  font-size:13px;font-weight:600;color:var(--text-muted);transition:all .15s;
+}
+.role-switch button.active{background:var(--primary);color:#fff;box-shadow:var(--shadow)}
+.role-switch button:not(.active):hover{color:var(--text);background:#eef0f5}
+.topbar-spacer{flex:1}
+.topbar-meta{font-size:12px;color:var(--text-faint);text-align:right;line-height:1.3}
+.btn-reset{
+  border:1px solid var(--border);background:var(--surface);color:var(--text-muted);
+  padding:8px 12px;border-radius:8px;font-size:12px;font-weight:600;
+}
+.btn-reset:hover{border-color:#c7cddb;color:var(--text)}
+
+#view-root{flex:1;padding:22px 24px 90px;max-width:1400px;width:100%;margin:0 auto}
+.view{display:none;flex-direction:column;gap:18px;animation:fadein .18s ease}
+.view.active{display:flex}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.grid{display:grid;gap:16px}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+.grid-2{grid-template-columns:2fr 1fr}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:1100px){.grid-4{grid-template-columns:repeat(2,1fr)}.grid-2{grid-template-columns:1fr}.grid-3{grid-template-columns:1fr}}
+
+.card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px 20px;box-shadow:var(--shadow);
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px}
+.card-title{font-size:14px;font-weight:700}
+.card-sub{font-size:12px;color:var(--text-faint);margin-top:2px}
+
+/* ---------- kpi ---------- */
+.kpi{display:flex;flex-direction:column;gap:6px}
+.kpi-label{font-size:12px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.kpi-value{font-size:28px;font-weight:750;letter-spacing:-.02em}
+.kpi-delta{font-size:12px;font-weight:650;display:inline-flex;align-items:center;gap:4px;width:fit-content;padding:2px 8px;border-radius:20px}
+.kpi-delta.up{color:var(--success);background:var(--success-light)}
+.kpi-delta.down{color:var(--danger);background:var(--danger-light)}
+.kpi-delta.flat{color:var(--text-muted);background:var(--surface-2)}
+
+/* ---------- badges / signal ---------- */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:650;white-space:nowrap}
+.badge-new{background:#e8edff;color:#3457e8}
+.badge-progress{background:var(--warning-light);color:var(--warning)}
+.badge-done{background:var(--success-light);color:var(--success)}
+.badge-critical{background:var(--danger-light);color:var(--danger)}
+.badge-high{background:var(--warning-light);color:var(--warning)}
+.badge-normal{background:var(--surface-2);color:var(--text-muted)}
+.badge-fcr{background:#eaf3ff;color:#2568c9}
+
+.signal{display:inline-flex;align-items:flex-end;gap:2px;height:16px;vertical-align:middle}
+.signal i{display:block;width:3px;border-radius:1px;background:#dde1ea}
+.signal i:nth-child(1){height:5px}.signal i:nth-child(2){height:9px}.signal i:nth-child(3){height:13px}.signal i:nth-child(4){height:16px}
+.signal.s-red i:nth-child(-n+2){background:var(--danger)}
+.signal.s-amber i:nth-child(-n+3){background:var(--warning)}
+.signal.s-green i{background:var(--success)}
+.nps-cell{display:inline-flex;align-items:center;gap:7px}
+.nps-num{font-weight:700;font-size:13px}
+
+/* ---------- table ---------- */
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{
+  text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;
+  color:var(--text-faint);font-weight:700;padding:0 12px 10px;border-bottom:1px solid var(--border);
+}
+tbody td{padding:11px 12px;border-bottom:1px solid #eef0f5;vertical-align:middle}
+tbody tr{cursor:pointer;transition:background .1s}
+tbody tr:hover{background:var(--surface-2)}
+tbody tr.selected{background:var(--primary-light)}
+.client-name{font-weight:650}
+.client-sub{font-size:11.5px;color:var(--text-faint)}
+
+/* ---------- filters ---------- */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filters input[type=text],.filters select{
+  border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--text);
+}
+.filters input[type=text]{min-width:220px}
+
+/* ---------- forms ---------- */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12px;font-weight:650;color:var(--text-muted)}
+.field select,.field textarea,.field input[type=text]{
+  border:1px solid var(--border);border-radius:8px;padding:9px 11px;background:var(--surface);color:var(--text);width:100%;
+}
+.field textarea{resize:vertical;min-height:70px}
+.range-row{display:flex;align-items:center;gap:12px}
+.range-row input[type=range]{flex:1;accent-color:var(--primary)}
+.range-badge{min-width:34px;text-align:center;font-weight:750;font-size:15px;padding:4px 0;border-radius:8px;background:var(--surface-2)}
+.btn{
+  border:none;border-radius:9px;padding:10px 18px;font-weight:650;font-size:13px;
+  background:var(--primary);color:#fff;
+}
+.btn:hover{background:var(--primary-dark)}
+.btn.secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}
+.btn.secondary:hover{background:#eef0f5}
+.btn.danger{background:var(--danger)}
+.btn.small{padding:6px 12px;font-size:12px;border-radius:7px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---------- timeline ---------- */
+.timeline{display:flex;flex-direction:column;gap:0;margin-top:6px}
+.tl-step{display:flex;gap:12px;position:relative;padding-bottom:18px}
+.tl-step:last-child{padding-bottom:0}
+.tl-dot{width:11px;height:11px;border-radius:50%;background:var(--primary);margin-top:3px;flex:none;box-shadow:0 0 0 3px var(--primary-light);position:relative;z-index:1}
+.tl-step.pending .tl-dot{background:#d7dbe4;box-shadow:0 0 0 3px var(--surface-2)}
+.tl-step:not(:last-child)::before{content:"";position:absolute;left:5px;top:14px;bottom:0;width:2px;background:var(--border)}
+.tl-body{flex:1}
+.tl-title{font-weight:700;font-size:13px}
+.tl-meta{font-size:11.5px;color:var(--text-faint);margin-top:1px}
+.tl-note{font-size:12.5px;color:var(--text-muted);margin-top:4px;background:var(--surface-2);padding:8px 10px;border-radius:8px}
+
+/* ---------- profile summary ---------- */
+.profile-row{display:flex;gap:0;flex-wrap:wrap}
+.profile-stat{flex:1;min-width:150px;padding:6px 20px;border-right:1px solid var(--border)}
+.profile-stat:last-child{border-right:none}
+.profile-stat .lbl{font-size:11.5px;color:var(--text-faint);font-weight:650;text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px}
+.profile-stat .val{font-size:18px;font-weight:750}
+@media (max-width:900px){.profile-stat{border-right:none;border-bottom:1px solid var(--border)}}
+
+/* ---------- ticket list (client) ---------- */
+.ticket-item{border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden}
+.ticket-head{display:flex;align-items:center;gap:10px;padding:13px 15px;cursor:pointer}
+.ticket-head:hover{background:var(--surface-2)}
+.ticket-head .cat{font-weight:650;flex:1}
+.ticket-head .date{font-size:12px;color:var(--text-faint)}
+.ticket-body{padding:0 15px 15px;border-top:1px solid var(--border);display:none}
+.ticket-item.open .ticket-body{display:block;padding-top:14px}
+.chev{transition:transform .15s;color:var(--text-faint)}
+.ticket-item.open .chev{transform:rotate(90deg)}
+
+/* ---------- bars / chart ---------- */
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.bar-row:last-child{margin-bottom:0}
+.bar-label{width:150px;font-size:12.5px;font-weight:600;flex:none}
+.bar-track{flex:1;height:10px;background:var(--surface-2);border-radius:6px;overflow:hidden}
+.bar-fill{height:100%;border-radius:6px}
+.bar-pct{width:70px;text-align:right;font-size:12.5px;font-weight:700;color:var(--text-muted)}
+
+/* ---------- drawer / modal ---------- */
+.overlay-bg{position:fixed;inset:0;background:rgba(15,18,28,.42);z-index:100;animation:fadein .15s ease}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:460px;max-width:92vw;background:var(--surface);
+  z-index:101;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;
+  animation:slidein .18s ease;
+}
+@keyframes slidein{from{transform:translateX(24px);opacity:.4}to{transform:none;opacity:1}}
+.drawer-head{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.drawer-body{flex:1;overflow-y:auto;padding:18px 20px}
+.drawer-foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+.icon-btn{border:none;background:transparent;font-size:18px;color:var(--text-faint);padding:2px 6px;border-radius:6px}
+.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+
+.modal{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:640px;max-width:92vw;max-height:86vh;
+  background:var(--surface);border-radius:var(--radius);z-index:101;box-shadow:var(--shadow-lg);
+  display:flex;flex-direction:column;animation:popin .16s ease;
+}
+@keyframes popin{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
+.modal-head{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-body{padding:18px 22px;overflow-y:auto}
+
+/* ---------- chat ---------- */
+.chat-toggle{
+  position:fixed;bottom:24px;right:24px;z-index:60;background:var(--primary);color:#fff;border:none;
+  border-radius:30px;padding:13px 20px 13px 16px;font-weight:700;font-size:13px;box-shadow:var(--shadow-lg);
+  display:flex;align-items:center;gap:8px;
+}
+.chat-toggle:hover{background:var(--primary-dark)}
+.chat-panel{
+  position:fixed;bottom:86px;right:24px;width:360px;max-width:90vw;height:480px;max-height:70vh;background:var(--surface);
+  border-radius:var(--radius);box-shadow:var(--shadow-lg);border:1px solid var(--border);z-index:61;
+  display:none;flex-direction:column;overflow:hidden;
+}
+.chat-panel.open{display:flex}
+.chat-head{padding:13px 16px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:space-between}
+.chat-head-title{font-weight:700;font-size:13px}
+.chat-head-sub{font-size:11px;opacity:.85}
+.chat-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--surface-2)}
+.msg{max-width:85%;padding:9px 12px;border-radius:12px;font-size:12.8px;line-height:1.4;white-space:pre-line}
+.msg.bot{background:var(--surface);border:1px solid var(--border);align-self:flex-start;border-bottom-left-radius:3px}
+.msg.user{background:var(--primary);color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+.quick-replies{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px;background:var(--surface-2)}
+.qr-btn{border:1px solid var(--border);background:var(--surface);border-radius:16px;padding:6px 12px;font-size:11.5px;font-weight:650;color:var(--primary)}
+.qr-btn:hover{background:var(--primary-light)}
+.chat-input-row{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border);background:var(--surface)}
+.chat-input-row input{flex:1;border:1px solid var(--border);border-radius:20px;padding:9px 14px}
+.chat-send{background:var(--primary);color:#fff;border:none;border-radius:20px;width:36px;height:36px;flex:none}
+.chat-send:hover{background:var(--primary-dark)}
+
+.toast-wrap{position:fixed;top:70px;right:24px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--text);color:#fff;padding:11px 16px;border-radius:9px;font-size:12.5px;font-weight:600;box-shadow:var(--shadow-lg);animation:fadein .15s ease}
+
+.link{color:var(--primary);font-weight:650;text-decoration:none}
+.link:hover{text-decoration:underline}
+.empty{color:var(--text-faint);font-size:13px;padding:24px 0;text-align:center}
+.mini-hist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.mini-hist-row{display:flex;justify-content:space-between;font-size:12px;padding:7px 10px;background:var(--surface-2);border-radius:7px}
+.section-label{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-faint);margin:16px 0 8px}
+.section-label:first-child{margin-top:0}
+.hairline{border:none;border-top:1px solid var(--border);margin:14px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span> Pulse</div>
+    <div class="role-switch" id="role-switch">
+      <button data-role="client">Клиент</button>
+      <button data-role="mgmt">Топ-менеджмент</button>
+      <button data-role="cs">Клиентский сервис</button>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-meta" id="topbar-meta"></div>
+    <button class="btn-reset" id="btn-reset-data">Сбросить демо-данные</button>
+  </div>
+  <main id="view-root"></main>
+</div>
+<div id="overlay-root"></div>
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================================
+   CONSTANTS
+   ========================================================================= */
+var OPERATORS = ["Иванова А.В.","Петров С.М.","Смирнова Е.К.","Кузнецов Д.О.","Соколова М.И.","Попов И.Р.","Лебедева О.С.","Новиков П.А."];
+var TARIFFS = ["Смарт 300","Оптима 500","Максимум 1000","Безлимит XL","Старт 150","Бизнес Про"];
+var SEGMENTS = ["Массовый","Премиум","Бизнес"];
+var CHANNELS = ["Контакт-центр","Приложение","Веб-чат","Офис продаж","WhatsApp","Instagram Direct","IVR"];
+var CATEGORIES = ["Качество связи","Скорость интернета","Биллинг","Работа оператора","Смена тарифа","Техподдержка","Подключение услуги"];
+var CATEGORY_COLORS = {
+  "Качество связи":"#3457e8","Скорость интернета":"#7a5cf0","Биллинг":"#d33e4c",
+  "Работа оператора":"#c8850c","Смена тарифа":"#1a9c6e","Техподдержка":"#0f9bb0","Подключение услуги":"#e0678e","Другое":"#9aa1b0"
+};
+var CATEGORY_KEYWORDS = {
+  "Качество связи":["связь","пропада","обрыв","сеть недоступ","сигнал","глушит","не берет сеть"],
+  "Скорость интернета":["скорост","медленн","лагает","тормозит","долго грузит","низкая скорость","пинг"],
+  "Биллинг":["списал","списание","деньги","баланс","счет","счёт","оплат","биллинг","переплат","лишние деньги"],
+  "Работа оператора":["оператор","грубо","нахамил","не помог","хамство","долго ждал на линии","некомпетент"],
+  "Смена тарифа":["сменить тариф","смена тарифа","поменять тариф","перейти на тариф","новый тариф"],
+  "Техподдержка":["поддержк","техподдержк","не решили","долго решают","заявка висит"],
+  "Подключение услуги":["подключ","активировать услугу","услуга не работает","не подключилась","активация"]
+};
+var COMMENTS_BY_CATEGORY = {
+  "Качество связи":["Связь постоянно пропадает дома, звонки обрываются.","Сеть недоступна большую часть дня в районе.","Сигнал очень слабый, разговаривать невозможно."],
+  "Скорость интернета":["Интернет очень медленный вечером, страницы долго грузятся.","Скорость сильно ниже заявленной по тарифу.","Постоянно лагает видео из-за низкой скорости."],
+  "Биллинг":["Списали деньги за услугу, которой я не подключал.","Баланс списывается быстрее, чем должен по тарифу.","Непонятное списание на счёте, прошу разобраться."],
+  "Работа оператора":["Оператор нахамил при разговоре, решить вопрос не помог.","Долго ждал на линии, потом просто сбросили звонок.","Оператор оказался некомпетентен, вопрос не решён."],
+  "Смена тарифа":["Хочу сменить тариф, но в приложении не получается.","Заявку на смену тарифа никто не обработал.","Перешёл на новый тариф, а списания идут по старому."],
+  "Техподдержка":["Заявка в техподдержку висит уже неделю без ответа.","Техподдержка не смогла решить проблему с оборудованием.","Долго решают простой технический вопрос."],
+  "Подключение услуги":["Не могу активировать дополнительную услугу.","Услуга не подключилась после оплаты.","Подключение новой опции не работает третий день."]
+};
+var GENERIC_CONTACT_TOPICS = ["Уточнение баланса","Вопрос по тарифу","Смена пароля в приложении","Заказ детализации","Консультация по услугам","Проверка статуса заявки","Подключение SIM-карты","Вопрос по счёту"];
+var CONTACT_OUTCOMES = ["Решено на месте","Проконсультирован","Передано специалисту","Заявка зарегистрирована","Решено"];
+var CLIENT_FULL_NAMES = ["Асель Абдрашева","Марат Тулегенов","Динара Сериккызы","Ержан Бекбосынов","Айгерим Нурланова","Тимур Жаксыбеков","Гульнара Оспанова","Данияр Касымов","Жанна Мукатова","Бахыт Ахметов","Сауле Ибраева","Нурлан Дюсенов","Алия Смагулова","Ерлан Тастанов","Индира Кайратова","Максат Оразбаев","Камила Ержанова","Руслан Абенов","Жанар Байтасова","Арман Кенжебаев","Дана Уалиева","Бекзат Салимов","Айнур Женисова","Олжас Мырзабеков","Сабина Жунусова","Талгат Иманбеков","Айжан Досжанова","Нурбол Сатыбалдиев","Гаухар Толеубекова","Ануар Жумабеков","Меруерт Сагатова","Жасулан Кайыпов","Динмухаммед Оспанов","Аружан Бекова","Санжар Кадыров","Ляззат Нуртазина","Азамат Куанышев","Ботагоз Смаилова","Кайрат Утегенов","Айгуль Рахимова","Ислам Тлеубердиев","Диана Касенова","Мирас Сериков","Жания Абдуллина","Ержан Малик"];
+
+/* =========================================================================
+   RNG
+   ========================================================================= */
+function mulberry32(seed){
+  return function(){
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+var rng = mulberry32(42);
+function rInt(min,max){ return Math.floor(rng()*(max-min+1))+min; }
+function rFloat(min,max){ return rng()*(max-min)+min; }
+function pick(arr){ return arr[Math.floor(rng()*arr.length)]; }
+function chance(p){ return rng() < p; }
+function pad(n){ return n<10 ? "0"+n : ""+n; }
+
+var idSeq = {ticket:1000, client:0};
+function nextTicketId(){ idSeq.ticket++; return "TCK-"+idSeq.ticket; }
+function nextClientId(){ idSeq.client++; return "CLI-"+pad(idSeq.client); }
+
+/* =========================================================================
+   DATE HELPERS
+   ========================================================================= */
+var MONTHS_RU = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+var MONTHS_RU_SHORT = ["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
+function fmtDate(d){ return pad(d.getDate())+" "+MONTHS_RU[d.getMonth()]+" "+d.getFullYear(); }
+function fmtDateTime(d){ return fmtDate(d)+", "+pad(d.getHours())+":"+pad(d.getMinutes()); }
+function fmtMonthYear(d){ return MONTHS_RU[d.getMonth()]+" "+d.getFullYear(); }
+function hoursBetween(a,b){ return (b-a)/3600000; }
+function now(){ return NOW; }
+var NOW = new Date();
+
+/* =========================================================================
+   DATA GENERATION
+   ========================================================================= */
+function detectCategory(text){
+  if(!text) return "Другое";
+  var t = text.toLowerCase();
+  for(var i=0;i<CATEGORIES.length;i++){
+    var cat = CATEGORIES[i];
+    var kws = CATEGORY_KEYWORDS[cat];
+    for(var j=0;j<kws.length;j++){
+      if(t.indexOf(kws[j]) !== -1) return cat;
+    }
+  }
+  return "Другое";
+}
+
+function genClients(n){
+  var clients = [];
+  for(var i=0;i<n;i++){
+    var startMonthsAgo = rInt(2, 48);
+    var dateStart = new Date(NOW); dateStart.setMonth(dateStart.getMonth()-startMonthsAgo); dateStart.setDate(rInt(1,28));
+    clients.push({
+      id: nextClientId(),
+      name: CLIENT_FULL_NAMES[i % CLIENT_FULL_NAMES.length],
+      phone: "+7 7"+rInt(0,9)+rInt(0,9)+" "+rInt(100,999)+"-"+rInt(10,99)+"-"+rInt(10,99),
+      tariff: pick(TARIFFS),
+      segment: pick(SEGMENTS),
+      dateStart: dateStart,
+      contactHistory: [],
+      npsHistory: []
+    });
+  }
+  return clients;
+}
+
+function computePriorityRaw(t){
+  var isDetractor = t.npsService <= 6;
+  var hrs = hoursBetween(t.date, NOW);
+  var slaBreach = t.status !== "Решено" && hrs > 24;
+  if(isDetractor && (t.npsOperator <= 6 || slaBreach)) return "critical";
+  if(isDetractor) return "high";
+  return "normal";
+}
+
+function buildJourney(ticket, statusTarget, allowEscalate){
+  var steps = [];
+  var t0 = ticket.date;
+  steps.push({type:"Зарегистрировано", date:t0, responsible:"Система", channel:ticket.channel, note:""});
+  if(statusTarget === "Новое"){ ticket.journey = steps; ticket.status="Новое"; ticket.fcr=false; return; }
+
+  var t1 = new Date(t0.getTime() + rInt(1,20)*3600000);
+  if(t1 > NOW) t1 = new Date(NOW.getTime());
+  steps.push({type:"Принято в работу", date:t1, responsible:ticket.operator, channel:ticket.channel, note:""});
+
+  var escalated = false;
+  var lastDate = t1;
+  if(allowEscalate && chance(0.22)){
+    var t2 = new Date(t1.getTime() + rInt(2,15)*3600000);
+    if(t2 <= NOW){
+      steps.push({type:"Эскалировано на вторую линию", date:t2, responsible:"Вторая линия поддержки", channel:ticket.channel, note:""});
+      escalated = true; lastDate = t2;
+    }
+  }
+
+  if(statusTarget === "В работе"){ ticket.journey = steps; ticket.status="В работе"; ticket.fcr=false; return; }
+
+  var t3 = new Date(lastDate.getTime() + rInt(1,30)*3600000);
+  if(t3 > NOW){
+    ticket.journey = steps; ticket.status = "В работе"; ticket.fcr=false; return;
+  }
+  var notes = ["Проблема устранена, услуга работает в штатном режиме.","Клиенту предоставлена консультация, вопрос закрыт.","Произведён перерасчёт, средства возвращены на счёт.","Настройки скорректированы, услуга подключена.","Проведена диагностика, неисправность устранена на линии.","Обращение закрыто по согласованию с клиентом."];
+  steps.push({type:"Решено", date:t3, responsible:ticket.operator, channel:ticket.channel, note: pick(notes)});
+  ticket.resolutionNote = steps[steps.length-1].note;
+  ticket.journey = steps;
+  ticket.status = "Решено";
+  ticket.fcr = !escalated && hoursBetween(t0,t3) <= 26 && chance(0.85);
+}
+
+function genTickets(clients, months){
+  var tickets = [];
+  var monthCursor = new Date(NOW.getFullYear(), NOW.getMonth(), 1);
+  monthCursor.setMonth(monthCursor.getMonth() - (months-1));
+
+  for(var m=0;m<months;m++){
+    var mDate = new Date(monthCursor); mDate.setMonth(monthCursor.getMonth()+m);
+    var isCurrentMonth = (mDate.getFullYear()===NOW.getFullYear() && mDate.getMonth()===NOW.getMonth());
+    var daysInMonth = isCurrentMonth ? NOW.getDate() : new Date(mDate.getFullYear(), mDate.getMonth()+1, 0).getDate();
+    var count = rInt(16,27);
+    for(var i=0;i<count;i++){
+      var cl = pick(clients);
+      var day = rInt(1, Math.max(1,daysInMonth));
+      var tDate = new Date(mDate.getFullYear(), mDate.getMonth(), day, rInt(8,21), rInt(0,59));
+      if(tDate > NOW) tDate = new Date(NOW.getTime() - rInt(1,6)*3600000);
+
+      var category = pick(CATEGORIES);
+      var comment = pick(COMMENTS_BY_CATEGORY[category]);
+      var severe = ["Биллинг","Работа оператора","Качество связи"].indexOf(category) !== -1;
+      var npsService = severe ? rInt(0,7) : rInt(2,10);
+      var npsOperator = Math.min(10, Math.max(0, npsService + rInt(-2,2)));
+      var channel = pick(CHANNELS);
+      var operator = pick(OPERATORS);
+
+      var ticket = {
+        id: nextTicketId(), clientId: cl.id, date: tDate, channel: channel,
+        category: category, npsService: npsService, npsOperator: npsOperator,
+        operator: operator, comment: comment, resolutionNote:"", fcr:false, status:"Новое", journey:[]
+      };
+
+      var hrsAge = hoursBetween(tDate, NOW);
+      var roll = rng();
+      var target;
+      if(hrsAge < 6) target = chance(0.7) ? "Новое" : "В работе";
+      else if(hrsAge < 30) target = roll<0.25 ? "Новое" : (roll<0.65 ? "В работе" : "Решено");
+      else target = roll<0.08 ? "Новое" : (roll<0.22 ? "В работе" : "Решено");
+      buildJourney(ticket, target, true);
+
+      tickets.push(ticket);
+    }
+  }
+  tickets.sort(function(a,b){ return b.date - a.date; });
+  return tickets;
+}
+
+function attachHistories(clients, tickets){
+  var byClient = {};
+  clients.forEach(function(c){ byClient[c.id] = c; });
+  tickets.forEach(function(t){
+    var c = byClient[t.clientId];
+    c.contactHistory.push({date:t.date, channel:t.channel, topic:t.category, outcome: t.status, ticketId:t.id});
+    c.npsHistory.push({date:t.date, score:t.npsService, channel:t.channel});
+  });
+  clients.forEach(function(c){
+    var extra = rInt(0,4);
+    for(var i=0;i<extra;i++){
+      var d = new Date(c.dateStart.getTime() + rng()*(NOW - c.dateStart));
+      c.contactHistory.push({date:d, channel: pick(CHANNELS), topic: pick(GENERIC_CONTACT_TOPICS), outcome: pick(CONTACT_OUTCOMES), ticketId:null});
+    }
+    c.contactHistory.sort(function(a,b){ return b.date-a.date; });
+    c.npsHistory.sort(function(a,b){ return a.date-b.date; });
+  });
+}
+
+function generateAllData(){
+  idSeq = {ticket:1000, client:0};
+  rng = mulberry32(42);
+  var clients = genClients(46);
+  var tickets = genTickets(clients, 8);
+  attachHistories(clients, tickets);
+
+  var byClientCount = {};
+  tickets.forEach(function(t){ byClientCount[t.clientId] = (byClientCount[t.clientId]||0)+1; });
+  var currentClientId = clients[0].id, maxCount = -1;
+  clients.forEach(function(c){
+    var n = byClientCount[c.id]||0;
+    if(n > maxCount){ maxCount = n; currentClientId = c.id; }
+  });
+
+  return {clients:clients, tickets:tickets, currentClientId:currentClientId};
+}
+
+/* =========================================================================
+   PERSISTENCE (dates need reviving)
+   ========================================================================= */
+var STORAGE_KEY = "pulse_nps_demo_v1";
+function serializeState(data){
+  return JSON.stringify(data, function(k,v){ return v; });
+}
+function reviveDates(obj){
+  if(!obj) return obj;
+  obj.clients.forEach(function(c){
+    c.dateStart = new Date(c.dateStart);
+    c.contactHistory.forEach(function(h){ h.date = new Date(h.date); });
+    c.npsHistory.forEach(function(h){ h.date = new Date(h.date); });
+  });
+  obj.tickets.forEach(function(t){
+    t.date = new Date(t.date);
+    t.journey.forEach(function(s){ s.date = new Date(s.date); });
+  });
+  return obj;
+}
+function loadOrGenerate(){
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      var parsed = JSON.parse(raw);
+      reviveDates(parsed);
+      var maxT=1000, maxC=0;
+      parsed.tickets.forEach(function(t){ var n=parseInt(t.id.split("-")[1],10); if(n>maxT) maxT=n; });
+      parsed.clients.forEach(function(c){ var n=parseInt(c.id.split("-")[1],10); if(n>maxC) maxC=n; });
+      idSeq = {ticket:maxT, client:maxC};
+      return parsed;
+    }
+  }catch(e){ /* fallthrough to regenerate */ }
+  return generateAllData();
+}
+function persist(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }catch(e){}
+}
+
+/* =========================================================================
+   STATE
+   ========================================================================= */
+var _base = loadOrGenerate();
+var STATE = {
+  clients: _base.clients,
+  tickets: _base.tickets,
+  currentClientId: _base.currentClientId,
+  role: "client",
+  csFilters: {search:"", status:"all", category:"all", priority:"all"},
+  selectedTicketId: null,
+  client360Id: null,
+  client360TicketId: null,
+  chatOpen: {client:false, mgmt:false, cs:false},
+  chats: {client:[], mgmt:[], cs:[]},
+  pendingComment: ""
+};
+
+function clientById(id){ return STATE.clients.filter(function(c){ return c.id===id; })[0]; }
+function ticketById(id){ return STATE.tickets.filter(function(t){ return t.id===id; })[0]; }
+function ticketsOf(clientId){ return STATE.tickets.filter(function(t){ return t.clientId===clientId; }); }
+
+/* =========================================================================
+   DERIVED / ANALYTICS
+   ========================================================================= */
+function inLastDays(t, days, offsetDays){
+  offsetDays = offsetDays||0;
+  var end = new Date(NOW.getTime() - offsetDays*86400000);
+  var start = new Date(end.getTime() - days*86400000);
+  return t.date > start && t.date <= end;
+}
+function avg(arr){ if(!arr.length) return 0; return arr.reduce(function(a,b){return a+b;},0)/arr.length; }
+
+function kpiSet(tickets){
+  var npsAvg = avg(tickets.map(function(t){ return t.npsService; }));
+  var detractors = tickets.filter(function(t){ return t.npsService<=6; });
+  var detractorShare = tickets.length ? detractors.length/tickets.length : 0;
+  var resolved = tickets.filter(function(t){ return t.status==="Решено"; });
+  var fcrCount = resolved.filter(function(t){ return t.fcr; }).length;
+  var fcrShare = resolved.length ? fcrCount/resolved.length : 0;
+  var slaBreaches = STATE.tickets.filter(function(t){
+    return t.npsService<=6 && t.status!=="Решено" && hoursBetween(t.date,NOW)>24 && inLastDays(t, 3650, 0);
+  });
+  return {npsAvg:npsAvg, detractorShare:detractorShare, fcrShare:fcrShare, slaBreachCount:slaBreaches.length, count:tickets.length};
+}
+
+function mgmtKpis(){
+  var cur = STATE.tickets.filter(function(t){ return inLastDays(t,30,0); });
+  var prev = STATE.tickets.filter(function(t){ return inLastDays(t,30,30); });
+  return {cur:kpiSet(cur), prev:kpiSet(prev)};
+}
+
+function npsTrendMonthly(months){
+  var out = [];
+  var cursor = new Date(NOW.getFullYear(), NOW.getMonth(), 1);
+  cursor.setMonth(cursor.getMonth() - (months-1));
+  for(var i=0;i<months;i++){
+    var d = new Date(cursor); d.setMonth(cursor.getMonth()+i);
+    var inMonth = STATE.tickets.filter(function(t){ return t.date.getFullYear()===d.getFullYear() && t.date.getMonth()===d.getMonth(); });
+    out.push({label: MONTHS_RU_SHORT[d.getMonth()], value: avg(inMonth.map(function(t){return t.npsService;})), count: inMonth.length});
+  }
+  return out;
+}
+
+function categoryShares(tickets){
+  var detractors = tickets.filter(function(t){ return t.npsService<=6; });
+  var byCat = {};
+  detractors.forEach(function(t){ byCat[t.category]=(byCat[t.category]||0)+1; });
+  var total = detractors.length || 1;
+  return CATEGORIES.map(function(c){ return {label:c, value: byCat[c]||0, pct: (byCat[c]||0)/total}; })
+    .sort(function(a,b){ return b.value-a.value; });
+}
+
+function operatorStats(){
+  var byOp = {};
+  OPERATORS.forEach(function(o){ byOp[o] = {operator:o, count:0, sum:0}; });
+  STATE.tickets.forEach(function(t){
+    if(!byOp[t.operator]) byOp[t.operator] = {operator:t.operator, count:0, sum:0};
+    byOp[t.operator].count++; byOp[t.operator].sum += t.npsOperator;
+  });
+  return Object.keys(byOp).map(function(k){
+    var o = byOp[k];
+    return {operator:o.operator, count:o.count, nps: o.count ? o.sum/o.count : 0};
+  }).sort(function(a,b){ return a.nps-b.nps; });
+}
+
+function slaBreachList(){
+  return STATE.tickets.filter(function(t){
+    return t.npsService<=6 && t.status!=="Решено" && hoursBetween(t.date,NOW)>24;
+  }).sort(function(a,b){ return a.date-b.date; });
+}
+
+/* =========================================================================
+   SMALL UI HELPERS
+   ========================================================================= */
+function esc(s){ return (s==null?"":String(s)).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function statusBadge(status){
+  var cls = status==="Новое"?"badge-new":status==="В работе"?"badge-progress":"badge-done";
+  return '<span class="badge '+cls+'">'+status+'</span>';
+}
+function priorityBadge(p){
+  var cls = p==="critical"?"badge-critical":p==="high"?"badge-high":"badge-normal";
+  var lbl = p==="critical"?"Критично":p==="high"?"Высокий":"Обычный";
+  return '<span class="badge '+cls+'">'+lbl+'</span>';
+}
+function signalViz(score){
+  var cls = score<=6?"s-red":score<=8?"s-amber":"s-green";
+  return '<span class="nps-cell"><span class="signal '+cls+'"><i></i><i></i><i></i><i></i></span><span class="nps-num">'+score+'</span></span>';
+}
+function toast(msg){
+  var wrap = document.getElementById("toast-wrap");
+  var t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 3400);
+}
+function since(d){
+  var h = hoursBetween(d,NOW);
+  if(h<1) return "меньше часа назад";
+  if(h<24) return Math.floor(h)+" ч. назад";
+  return Math.floor(h/24)+" дн. назад";
+}
+
+function renderTimeline(steps){
+  var html = '<div class="timeline">';
+  steps.forEach(function(s){
+    html += '<div class="tl-step"><div class="tl-dot"></div><div class="tl-body">'+
+      '<div class="tl-title">'+esc(s.type)+'</div>'+
+      '<div class="tl-meta">'+fmtDateTime(s.date)+' · '+esc(s.responsible)+' · '+esc(s.channel)+'</div>'+
+      (s.note? '<div class="tl-note">'+esc(s.note)+'</div>' : '')+
+      '</div></div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+function barChartHtml(data){
+  var max = Math.max.apply(null, data.map(function(d){return d.pct;})) || 1;
+  return data.map(function(d){
+    var color = CATEGORY_COLORS[d.label] || "#3457e8";
+    return '<div class="bar-row"><div class="bar-label">'+esc(d.label)+'</div>'+
+      '<div class="bar-track"><div class="bar-fill" style="width:'+Math.round((d.pct/max)*100)+'%;background:'+color+'"></div></div>'+
+      '<div class="bar-pct">'+Math.round(d.pct*100)+'% · '+d.value+'</div></div>';
+  }).join("");
+}
+
+function lineChartSvg(data){
+  var w=640,h=200,pad=32;
+  var vals = data.map(function(d){return d.value;});
+  var minV = Math.min(0, Math.min.apply(null, vals));
+  var maxV = Math.max(10, Math.max.apply(null, vals));
+  var stepX = (w-pad*2)/(data.length-1||1);
+  function y(v){ return h-pad - ((v-minV)/(maxV-minV||1))*(h-pad*2); }
+  var pts = data.map(function(d,i){ return [pad+i*stepX, y(d.value)]; });
+  var path = pts.map(function(p,i){ return (i===0?"M":"L")+p[0].toFixed(1)+","+p[1].toFixed(1); }).join(" ");
+  var area = path + " L"+pts[pts.length-1][0].toFixed(1)+","+(h-pad)+" L"+pts[0][0].toFixed(1)+","+(h-pad)+" Z";
+  var circles = pts.map(function(p,i){ return '<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="3.5" fill="#3457e8"/>'; }).join("");
+  var labels = data.map(function(d,i){ return '<text x="'+(pad+i*stepX).toFixed(1)+'" y="'+(h-8)+'" font-size="10.5" fill="#98a0ae" text-anchor="middle">'+d.label+'</text>'; }).join("");
+  var vlabels = data.map(function(d,i){ return '<text x="'+(pad+i*stepX).toFixed(1)+'" y="'+(y(d.value)-10).toFixed(1)+'" font-size="10.5" fill="#3457e8" font-weight="700" text-anchor="middle">'+d.value.toFixed(1)+'</text>'; }).join("");
+  return '<svg viewBox="0 0 '+w+' '+h+'" style="width:100%;height:200px">'+
+    '<defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3457e8" stop-opacity="0.18"/><stop offset="100%" stop-color="#3457e8" stop-opacity="0"/></linearGradient></defs>'+
+    '<path d="'+area+'" fill="url(#lg1)"/>'+
+    '<path d="'+path+'" fill="none" stroke="#3457e8" stroke-width="2.5"/>'+
+    circles+labels+vlabels+
+    '</svg>';
+}
+
+function deltaBadge(cur, prev, higherIsBetter, isPct, decimals){
+  decimals = decimals==null?1:decimals;
+  var diff = cur - prev;
+  var flat = Math.abs(diff) < (isPct?0.002:0.05);
+  var goodUp = higherIsBetter ? diff>0 : diff<0;
+  var cls = flat ? "flat" : (goodUp ? "up" : "down");
+  var arrow = flat ? "•" : (diff>0?"▲":"▼");
+  var val = isPct ? Math.abs(diff*100).toFixed(1)+" п.п." : Math.abs(diff).toFixed(decimals);
+  return '<span class="kpi-delta '+cls+'">'+arrow+' '+val+' к пред. периоду</span>';
+}
+
+/* =========================================================================
+   ROOT RENDER
+   ========================================================================= */
+function render(){
+  document.querySelectorAll("#role-switch button").forEach(function(b){
+    b.classList.toggle("active", b.dataset.role===STATE.role);
+  });
+  var cl = clientById(STATE.currentClientId);
+  document.getElementById("topbar-meta").textContent =
+    STATE.role==="client" ? "Вы вошли как: "+cl.name :
+    STATE.role==="mgmt" ? "Панель руководителя · агрегированные данные" :
+    "Оператор КЦ · полный доступ";
+
+  var root = document.getElementById("view-root");
+  if(STATE.role==="client") root.innerHTML = clientViewHtml();
+  else if(STATE.role==="mgmt") root.innerHTML = mgmtViewHtml();
+  else root.innerHTML = csViewHtml();
+
+  wireCommon();
+  if(STATE.role==="client") wireClientView();
+  else if(STATE.role==="mgmt") wireMgmtView();
+  else wireCsView();
+
+  renderOverlays();
+}
+
+function wireCommon(){
+  document.querySelectorAll("#role-switch button").forEach(function(b){
+    b.onclick = function(){ STATE.role = this.dataset.role; render(); };
+  });
+  document.getElementById("btn-reset-data").onclick = function(){
+    if(!confirm("Сбросить все демо-данные и сгенерировать заново?")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    var d = generateAllData();
+    STATE.clients=d.clients; STATE.tickets=d.tickets; STATE.currentClientId=d.currentClientId;
+    STATE.chats = {client:[],mgmt:[],cs:[]}; STATE.chatOpen={client:false,mgmt:false,cs:false};
+    STATE.selectedTicketId=null; STATE.client360Id=null;
+    persist(); render();
+    toast("Демо-данные пересозданы");
+  };
+}
+
+/* =========================================================================
+   CLIENT VIEW
+   ========================================================================= */
+function clientViewHtml(){
+  var c = clientById(STATE.currentClientId);
+  var myTickets = ticketsOf(c.id).sort(function(a,b){return b.date-a.date;});
+  var npsAvgAll = avg(c.npsHistory.map(function(h){return h.score;}));
+  var channelsUsed = {}; c.contactHistory.forEach(function(h){channelsUsed[h.channel]=1;});
+  var monthLabel = fmtMonthYear(c.dateStart);
+
+  var html = '<section class="view active">';
+
+  html += '<div class="card"><div class="profile-row">'+
+    '<div class="profile-stat"><div class="lbl">Тариф</div><div class="val">'+esc(c.tariff)+'</div></div>'+
+    '<div class="profile-stat"><div class="lbl">Клиент с</div><div class="val">'+esc(monthLabel)+'</div></div>'+
+    '<div class="profile-stat"><div class="lbl">Обращений всего</div><div class="val">'+c.contactHistory.length+'</div></div>'+
+    '<div class="profile-stat"><div class="lbl">Каналов использовано</div><div class="val">'+Object.keys(channelsUsed).length+'</div></div>'+
+    '<div class="profile-stat"><div class="lbl">Средний NPS</div><div class="val">'+(c.npsHistory.length? npsAvgAll.toFixed(1) : "—")+'</div></div>'+
+    '</div></div>';
+
+  html += '<div class="grid grid-2">';
+
+  html += '<div class="card"><div class="card-head"><div><div class="card-title">Оставить оценку</div><div class="card-sub">Насколько вероятно, что вы порекомендуете нас друзьям и коллегам?</div></div></div>'+
+    '<form id="nps-form">'+
+    '<div class="field"><label>Оценка компании (0 — точно нет, 10 — точно да)</label>'+
+    '<div class="range-row"><input type="range" min="0" max="10" value="8" id="nps-service" oninput="document.getElementById(\'nps-service-badge\').textContent=this.value">'+
+    '<div class="range-badge" id="nps-service-badge">8</div></div></div>'+
+    '<div class="field"><label>Оценка оператора, который вас обслуживал</label>'+
+    '<div class="range-row"><input type="range" min="0" max="10" value="8" id="nps-operator" oninput="document.getElementById(\'nps-operator-badge\').textContent=this.value">'+
+    '<div class="range-badge" id="nps-operator-badge">8</div></div></div>'+
+    '<div class="field"><label>Комментарий (необязательно)</label>'+
+    '<textarea id="nps-comment" placeholder="Расскажите подробнее, что понравилось или что можно улучшить...">'+esc(STATE.pendingComment||"")+'</textarea></div>'+
+    '<button type="submit" class="btn">Отправить оценку</button>'+
+    '</form></div>';
+
+  html += '<div class="card"><div class="card-title">Ваш профиль</div><hr class="hairline">'+
+    '<div class="mini-hist"><div class="mini-hist-row"><span>Сегмент</span><span>'+esc(c.segment)+'</span></div>'+
+    '<div class="mini-hist-row"><span>Телефон</span><span>'+esc(c.phone)+'</span></div>'+
+    '<div class="mini-hist-row"><span>Открытых обращений</span><span>'+myTickets.filter(function(t){return t.status!=="Решено";}).length+'</span></div>'+
+    '<div class="mini-hist-row"><span>Решено обращений</span><span>'+myTickets.filter(function(t){return t.status==="Решено";}).length+'</span></div>'+
+    '</div></div>';
+
+  html += '</div>';
+
+  html += '<div class="card"><div class="card-title">Мои обращения</div><div class="card-sub" style="margin-bottom:10px">Нажмите на обращение, чтобы посмотреть путь решения</div>';
+  if(!myTickets.length){ html += '<div class="empty">Обращений пока нет</div>'; }
+  else{
+    myTickets.forEach(function(t){
+      html += '<div class="ticket-item" data-ticket="'+t.id+'">'+
+        '<div class="ticket-head" data-toggle="'+t.id+'">'+
+        '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg>'+
+        '<span class="cat">'+esc(t.category)+'</span>'+statusBadge(t.status)+
+        (t.fcr? '<span class="badge badge-fcr">FCR</span>':'')+
+        '<span class="date">'+fmtDate(t.date)+' · '+esc(t.channel)+'</span>'+
+        '</div>'+
+        '<div class="ticket-body">'+
+        '<p style="color:var(--text-muted);margin-bottom:12px">«'+esc(t.comment)+'»</p>'+
+        '<div class="section-label">Путь решения</div>'+
+        renderTimeline(t.journey)+
+        '</div></div>';
+    });
+  }
+  html += '</div>';
+
+  html += chatWidgetHtml("client","Помощник клиента","Самообслуживание и быстрые ответы");
+  html += '</section>';
+  return html;
+}
+
+function wireClientView(){
+  document.querySelectorAll('[data-toggle]').forEach(function(el){
+    el.onclick = function(){
+      var item = document.querySelector('.ticket-item[data-ticket="'+this.dataset.toggle+'"]');
+      item.classList.toggle("open");
+    };
+  });
+  document.getElementById("nps-form").onsubmit = function(e){
+    e.preventDefault();
+    var npsService = parseInt(document.getElementById("nps-service").value,10);
+    var npsOperator = parseInt(document.getElementById("nps-operator").value,10);
+    var comment = document.getElementById("nps-comment").value.trim();
+    var category = detectCategory(comment);
+    var c = clientById(STATE.currentClientId);
+    var t = {
+      id: nextTicketId(), clientId:c.id, date:new Date(NOW.getTime()),
+      channel: "Личный кабинет", category:category,
+      npsService:npsService, npsOperator:npsOperator,
+      operator: pick(OPERATORS),
+      comment: comment || "(без комментария)", resolutionNote:"", fcr:false, status:"Новое",
+      journey:[{type:"Зарегистрировано", date:new Date(NOW.getTime()), responsible:"Система", channel:"Личный кабинет", note:""}]
+    };
+    STATE.tickets.unshift(t);
+    c.contactHistory.unshift({date:t.date, channel:t.channel, topic:t.category, outcome:t.status, ticketId:t.id});
+    c.npsHistory.push({date:t.date, score:npsService, channel:t.channel});
+    STATE.pendingComment = "";
+    persist();
+    toast("Спасибо! Обращение зарегистрировано и передано в клиентский сервис (категория: "+category+")");
+    render();
+  };
+  wireChatWidget("client");
+}
+
+/* =========================================================================
+   CHAT ENGINE
+   ========================================================================= */
+var CHAT_META = {
+  client: {greeting:"Здравствуйте! Я помогу решить простой вопрос без ожидания оператора. Выберите тему или опишите проблему.",
+    quick:["Проверить баланс","Сменить тариф","Диагностика интернета","Детализация"]},
+  mgmt: {greeting:"Здравствуйте! Я проанализирую дашборд и отвечу на вопросы по метрикам за последние 30 дней.",
+    quick:["Сравни с прошлым месяцем","Что ухудшилось?","Топ рисков"]},
+  cs: {greeting:"Здравствуйте! Спрошу по очереди обращений, сравню периоды или найду клиента по имени.",
+    quick:["Сводка по очереди","Сравни периоды","Худший оператор по NPS"]}
+};
+
+function ensureChatSeed(role){
+  if(STATE.chats[role].length===0){
+    STATE.chats[role].push({from:"bot", text:CHAT_META[role].greeting, quick:CHAT_META[role].quick});
+  }
+}
+
+function chatWidgetHtml(role, title, sub){
+  ensureChatSeed(role);
+  var open = STATE.chatOpen[role];
+  var msgs = STATE.chats[role];
+  var lastQuick = msgs[msgs.length-1].quick || [];
+  var html = '<button class="chat-toggle" id="chat-toggle-'+role+'">💬 '+esc(title)+'</button>'+
+    '<div class="chat-panel'+(open?" open":"")+'" id="chat-panel-'+role+'">'+
+    '<div class="chat-head"><div><div class="chat-head-title">'+esc(title)+'</div><div class="chat-head-sub">'+esc(sub)+'</div></div>'+
+    '<button class="icon-btn" id="chat-close-'+role+'" style="color:#fff">✕</button></div>'+
+    '<div class="chat-messages" id="chat-messages-'+role+'">'+
+    msgs.map(function(m){ return '<div class="msg '+(m.from==="user"?"user":"bot")+'">'+esc(m.text)+'</div>'; }).join("")+
+    '</div>'+
+    '<div class="quick-replies" id="chat-quick-'+role+'">'+
+    lastQuick.map(function(q){ return '<button class="qr-btn" data-qr="'+esc(q)+'">'+esc(q)+'</button>'; }).join("")+
+    '</div>'+
+    '<div class="chat-input-row"><input type="text" id="chat-input-'+role+'" placeholder="Напишите сообщение...">'+
+    '<button class="chat-send" id="chat-send-'+role+'">➤</button></div>'+
+    '</div>';
+  return html;
+}
+
+function wireChatWidget(role){
+  var toggleBtn = document.getElementById("chat-toggle-"+role);
+  var panel = document.getElementById("chat-panel-"+role);
+  var closeBtn = document.getElementById("chat-close-"+role);
+  var input = document.getElementById("chat-input-"+role);
+  var sendBtn = document.getElementById("chat-send-"+role);
+
+  toggleBtn.onclick = function(){ STATE.chatOpen[role] = !STATE.chatOpen[role]; panel.classList.toggle("open"); scrollChat(role); };
+  closeBtn.onclick = function(){ STATE.chatOpen[role] = false; panel.classList.remove("open"); };
+  sendBtn.onclick = function(){ submitChat(role, input.value); input.value=""; };
+  input.onkeydown = function(e){ if(e.key==="Enter"){ submitChat(role, input.value); input.value=""; } };
+
+  document.querySelectorAll('#chat-quick-'+role+' [data-qr]').forEach(function(b){
+    b.onclick = function(){ submitChat(role, this.dataset.qr); };
+  });
+}
+
+function scrollChat(role){
+  var box = document.getElementById("chat-messages-"+role);
+  if(box) box.scrollTop = box.scrollHeight;
+}
+
+function submitChat(role, text){
+  text = (text||"").trim();
+  if(!text) return;
+  STATE.chats[role].push({from:"user", text:text});
+  var reply = botReply(role, text);
+  STATE.chats[role].push(reply);
+  refreshChatDom(role);
+}
+
+function refreshChatDom(role){
+  var box = document.getElementById("chat-messages-"+role);
+  var quickBox = document.getElementById("chat-quick-"+role);
+  if(!box) return;
+  box.innerHTML = STATE.chats[role].map(function(m){ return '<div class="msg '+(m.from==="user"?"user":"bot")+'">'+esc(m.text)+'</div>'; }).join("");
+  var lastQuick = STATE.chats[role][STATE.chats[role].length-1].quick || [];
+  quickBox.innerHTML = lastQuick.map(function(q){ return '<button class="qr-btn" data-qr="'+esc(q)+'">'+esc(q)+'</button>'; }).join("");
+  document.querySelectorAll('#chat-quick-'+role+' [data-qr]').forEach(function(b){
+    b.onclick = function(){ submitChat(role, this.dataset.qr); };
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ---- CLIENT BOT ---- */
+function clientBotReply(text){
+  var t = text.toLowerCase();
+  var c = clientById(STATE.currentClientId);
+
+  if(t.indexOf("баланс")!==-1){
+    var seedNum = 0; for(var i=0;i<c.id.length;i++) seedNum += c.id.charCodeAt(i);
+    var balance = (seedNum % 400) + 12.5;
+    return {from:"bot", text:"Ваш текущий баланс: "+balance.toFixed(2)+" ₸.\nСледующее списание по тарифу «"+c.tariff+"» — через "+((seedNum%20)+1)+" дн.", quick:CHAT_META.client.quick};
+  }
+  if(t.indexOf("тариф")!==-1 && t.indexOf("смен")===-1 && t.indexOf("измен")===-1 && t.indexOf("на ")===-1){
+    return {from:"bot", text:"Ваш текущий тариф — «"+c.tariff+"». Хотите сменить тариф? Выберите новый:", quick:TARIFFS.filter(function(x){return x!==c.tariff;}).slice(0,4)};
+  }
+  if(TARIFFS.indexOf(text)!==-1){
+    c.tariff = text; persist();
+    return {from:"bot", text:"Готово! Тариф изменён на «"+text+"» с начала следующего расчётного периода.", quick:CHAT_META.client.quick};
+  }
+  if(t.indexOf("диагностик")!==-1 || t.indexOf("интернет")!==-1 || t.indexOf("пропал")!==-1){
+    return {from:"bot", text:"Запускаю диагностику линии...\nИндикатор Internet/WAN на роутере горит зелёным?", quick:["Да, горит зелёным","Нет, мигает или не горит"]};
+  }
+  if(text==="Да, горит зелёным"){
+    return {from:"bot", text:"Роутер видит сеть, проблема, скорее всего, программная. Попробуйте перезагрузить устройства и роутер (30 секунд). Обычно это помогает.", quick:CHAT_META.client.quick};
+  }
+  if(text==="Нет, мигает или не горит"){
+    return {from:"bot", text:"Похоже, проблема на линии или на нашей стороне — самостоятельно это не решить. Рекомендую оставить обращение: заполните форму оценки ниже, опишите проблему в комментарии — обращение мгновенно попадёт в клиентский сервис.", quick:CHAT_META.client.quick};
+  }
+  if(t.indexOf("детализ")!==-1){
+    return {from:"bot", text:"Детализация за последние 30 дней:\nЗвонки: "+rInt(20,80)+" мин.\nИнтернет-трафик: "+rInt(4,60)+" ГБ.\nSMS: "+rInt(0,40)+" шт.\nПолную детализацию можно выгрузить в приложении в разделе «Счета».", quick:CHAT_META.client.quick};
+  }
+  if(t.indexOf("спор")!==-1 || t.indexOf("прете")!==-1 || t.indexOf("авари")!==-1 || t.indexOf("списал")!==-1){
+    STATE.pendingComment = text;
+    return {from:"bot", text:"Это требует проверки оператором — самостоятельно я такой вопрос решить не могу. Я подготовил формулировку в форме оценки ниже: подтвердите отправку, и обращение сразу попадёт в клиентский сервис.", quick:CHAT_META.client.quick};
+  }
+  var cat = detectCategory(text);
+  if(cat !== "Другое"){
+    STATE.pendingComment = text;
+    return {from:"bot", text:"Похоже, это тема «"+cat+"». Такие вопросы решает оператор. Я подставил ваш текст в форму оценки ниже — отправьте её, и обращение сразу попадёт в очередь клиентского сервиса.", quick:CHAT_META.client.quick};
+  }
+  return {from:"bot", text:"Не уверен, что смогу подсказать по этому вопросу самостоятельно. Если нужна помощь оператора — опишите ситуацию в форме оценки ниже, и обращение будет создано автоматически.", quick:CHAT_META.client.quick};
+}
+
+/* ---- MGMT / CS ANALYTICS SHARED ---- */
+function periodComparisonText(scopeLabel){
+  var k = mgmtKpis();
+  var lines = [];
+  lines.push("Сводка за последние 30 дней ("+scopeLabel+"):");
+  lines.push("• Средний NPS: "+k.cur.npsAvg.toFixed(1)+" (было "+k.prev.npsAvg.toFixed(1)+")");
+  lines.push("• Доля детракторов: "+Math.round(k.cur.detractorShare*100)+"% (было "+Math.round(k.prev.detractorShare*100)+"%)");
+  lines.push("• FCR: "+Math.round(k.cur.fcrShare*100)+"% (было "+Math.round(k.prev.fcrShare*100)+"%)");
+  lines.push("• Обращений всего: "+k.cur.count+" (было "+k.prev.count+")");
+  return lines.join("\n");
+}
+function worstList(){
+  var k = mgmtKpis();
+  var worsened = [];
+  if(k.cur.npsAvg < k.prev.npsAvg - 0.05) worsened.push("средний NPS снизился на "+(k.prev.npsAvg-k.cur.npsAvg).toFixed(1)+" пункта");
+  if(k.cur.detractorShare > k.prev.detractorShare + 0.002) worsened.push("доля детракторов выросла на "+Math.round((k.cur.detractorShare-k.prev.detractorShare)*100)+" п.п.");
+  if(k.cur.fcrShare < k.prev.fcrShare - 0.002) worsened.push("FCR снизился на "+Math.round((k.prev.fcrShare-k.cur.fcrShare)*100)+" п.п.");
+  if(k.cur.slaBreachCount > k.prev.slaBreachCount) worsened.push("выросло число обращений вне SLA ("+k.cur.slaBreachCount+" сейчас)");
+  if(!worsened.length) return "За последние 30 дней относительно предыдущих значимых ухудшений не выявлено — метрики стабильны или улучшились.";
+  return "Что ухудшилось за последние 30 дней:\n" + worsened.map(function(w){return "• "+w;}).join("\n");
+}
+function topRisksText(){
+  var shares = categoryShares(STATE.tickets.filter(function(t){return inLastDays(t,30,0);}));
+  var top3 = shares.slice(0,3).filter(function(s){return s.value>0;});
+  var ops = operatorStats().filter(function(o){return o.count>=3;}).slice(0,3);
+  var sla = slaBreachList();
+  var lines = ["Топ рисков сейчас:"];
+  if(top3.length) lines.push("• Категории боли: "+top3.map(function(s){return s.label+" ("+s.value+")";}).join(", "));
+  if(ops.length) lines.push("• Операторы с низким NPS: "+ops.map(function(o){return o.operator+" ("+o.nps.toFixed(1)+")";}).join(", "));
+  lines.push("• Обращений вне SLA сейчас: "+sla.length);
+  return lines.join("\n");
+}
+
+function mgmtBotReply(text){
+  var t = text.toLowerCase();
+  if(t.indexOf("сравни")!==-1 && t.indexOf("период")===-1 || t.indexOf("прошл")!==-1) return {from:"bot", text:periodComparisonText("компания"), quick:CHAT_META.mgmt.quick};
+  if(t.indexOf("ухудш")!==-1) return {from:"bot", text:worstList(), quick:CHAT_META.mgmt.quick};
+  if(t.indexOf("риск")!==-1) return {from:"bot", text:topRisksText(), quick:CHAT_META.mgmt.quick};
+  if(t.indexOf("nps")!==-1) return {from:"bot", text:periodComparisonText("компания"), quick:CHAT_META.mgmt.quick};
+  return {from:"bot", text:"У меня нет таких данных в текущем контексте дашборда — я оперирую только агрегатами за последние 30/60 дней. Попробуйте один из готовых сценариев ниже.", quick:CHAT_META.mgmt.quick};
+}
+
+function csBotReply(text){
+  var t = text.toLowerCase();
+  if(t.indexOf("сводка")!==-1 || t.indexOf("очеред")!==-1){
+    var open = STATE.tickets.filter(function(x){return x.status!=="Решено";});
+    var crit = open.filter(function(x){return computePriorityRaw(x)==="critical";});
+    return {from:"bot", text:"Сводка по очереди:\nВсего открыто: "+open.length+"\nКритичных: "+crit.length+"\nВ работе: "+open.filter(function(x){return x.status==="В работе";}).length+"\nНовых: "+open.filter(function(x){return x.status==="Новое";}).length, quick:CHAT_META.cs.quick};
+  }
+  if(t.indexOf("сравни")!==-1 || t.indexOf("период")!==-1) return {from:"bot", text:periodComparisonText("очередь CS"), quick:CHAT_META.cs.quick};
+  if(t.indexOf("худш")!==-1 || t.indexOf("операт")!==-1){
+    var ops = operatorStats().filter(function(o){return o.count>0;});
+    var worst = ops[0];
+    return {from:"bot", text: worst ? "Худший оператор по NPS: "+worst.operator+" — средняя оценка "+worst.nps.toFixed(1)+" на "+worst.count+" обращениях." : "Недостаточно данных.", quick:CHAT_META.cs.quick};
+  }
+  var found = STATE.clients.filter(function(c){ return c.name.toLowerCase().indexOf(t)!==-1 || t.indexOf(c.name.toLowerCase())!==-1; });
+  if(found.length===1){
+    var c = found[0]; var ts = ticketsOf(c.id);
+    return {from:"bot", text:"Клиент "+c.name+" ("+c.id+")\nТариф: "+c.tariff+" · сегмент: "+c.segment+"\nОбращений: "+ts.length+" · открытых: "+ts.filter(function(x){return x.status!=="Решено";}).length+"\nСредний NPS: "+(ts.length?avg(ts.map(function(x){return x.npsService;})).toFixed(1):"—"), quick:CHAT_META.cs.quick};
+  }
+  return {from:"bot", text:"Не нашёл таких данных в текущем контексте очереди. Уточните запрос или назовите точное имя клиента.", quick:CHAT_META.cs.quick};
+}
+
+function botReply(role, text){
+  if(role==="client") return clientBotReply(text);
+  if(role==="mgmt") return mgmtBotReply(text);
+  return csBotReply(text);
+}
+
+/* =========================================================================
+   MGMT VIEW
+   ========================================================================= */
+function mgmtViewHtml(){
+  var k = mgmtKpis();
+  var trend = npsTrendMonthly(8);
+  var shares = categoryShares(STATE.tickets.filter(function(t){return inLastDays(t,90,0);}));
+  var ops = operatorStats();
+  var sla = slaBreachList();
+
+  var html = '<section class="view active">';
+  html += '<div class="grid grid-4">'+
+    '<div class="card kpi"><div class="kpi-label">Средний NPS</div><div class="kpi-value">'+k.cur.npsAvg.toFixed(1)+'</div>'+deltaBadge(k.cur.npsAvg,k.prev.npsAvg,true)+'</div>'+
+    '<div class="card kpi"><div class="kpi-label">Доля детракторов</div><div class="kpi-value">'+Math.round(k.cur.detractorShare*100)+'%</div>'+deltaBadge(k.cur.detractorShare,k.prev.detractorShare,false,true)+'</div>'+
+    '<div class="card kpi"><div class="kpi-label">FCR</div><div class="kpi-value">'+Math.round(k.cur.fcrShare*100)+'%</div>'+deltaBadge(k.cur.fcrShare,k.prev.fcrShare,true,true)+'</div>'+
+    '<div class="card kpi"><div class="kpi-label">Вне SLA сейчас</div><div class="kpi-value">'+k.cur.slaBreachCount+'</div><span class="kpi-delta '+(k.cur.slaBreachCount>0?"down":"flat")+'">'+(k.cur.slaBreachCount>0?"требует внимания":"в норме")+'</span></div>'+
+    '</div>';
+
+  html += '<div class="card"><div class="card-head"><div class="card-title">Динамика NPS</div><div class="card-sub">за 8 месяцев</div></div>'+lineChartSvg(trend)+'</div>';
+
+  html += '<div class="grid grid-2">';
+  html += '<div class="card"><div class="card-title">Топ категорий боли</div><div class="card-sub" style="margin-bottom:12px">Среди детракторов, последние 90 дней</div>'+barChartHtml(shares)+'</div>';
+
+  html += '<div class="card"><div class="card-title">NPS по операторам</div><div class="card-sub" style="margin-bottom:8px">Клик по строке — очередь CS с фильтром</div>'+
+    '<table><thead><tr><th>Оператор</th><th>Обращений</th><th>NPS</th></tr></thead><tbody>'+
+    ops.map(function(o){ return '<tr data-operator="'+esc(o.operator)+'"><td>'+esc(o.operator)+'</td><td>'+o.count+'</td><td>'+signalViz(Math.round(o.nps))+'</td></tr>'; }).join("")+
+    '</tbody></table></div>';
+  html += '</div>';
+
+  html += '<div class="card"><div class="card-head"><div class="card-title">Обращения вне SLA</div><div class="card-sub">Детракторы, не решённые более 24 часов</div></div>';
+  if(!sla.length){ html += '<div class="empty">Сейчас всё в пределах SLA</div>'; }
+  else{
+    html += '<table><thead><tr><th>Клиент</th><th>Категория</th><th>NPS</th><th>Просрочка</th><th></th></tr></thead><tbody>'+
+      sla.map(function(t){
+        var c = clientById(t.clientId);
+        return '<tr><td class="client-name">'+esc(c.name)+'</td><td>'+esc(t.category)+'</td><td>'+signalViz(t.npsService)+'</td>'+
+          '<td>'+Math.floor(hoursBetween(t.date,NOW))+' ч.</td>'+
+          '<td><a class="link" data-sla-profile="'+c.id+'" data-sla-ticket="'+t.id+'">Профиль 360°</a></td></tr>';
+      }).join("")+
+      '</tbody></table>';
+  }
+  html += '</div>';
+
+  html += chatWidgetHtml("mgmt","Аналитик для руководства","Сравнение периодов и рисков");
+  html += '</section>';
+  return html;
+}
+
+function wireMgmtView(){
+  document.querySelectorAll('tr[data-operator]').forEach(function(row){
+    row.onclick = function(){
+      STATE.role = "cs";
+      STATE.csFilters = {search:"", status:"all", category:"all", priority:"all", operator:this.dataset.operator};
+      render();
+    };
+  });
+  document.querySelectorAll('[data-sla-profile]').forEach(function(a){
+    a.onclick = function(e){
+      e.stopPropagation();
+      STATE.role = "cs";
+      STATE.client360Id = this.dataset.slaProfile;
+      STATE.client360TicketId = this.dataset.slaTicket;
+      render();
+    };
+  });
+  wireChatWidget("mgmt");
+}
+
+/* =========================================================================
+   CS VIEW
+   ========================================================================= */
+function filteredQueue(){
+  var f = STATE.csFilters;
+  return STATE.tickets.filter(function(t){
+    if(f.status!=="all" && t.status!==f.status) return false;
+    if(f.category!=="all" && t.category!==f.category) return false;
+    if(f.operator && t.operator!==f.operator) return false;
+    if(f.priority && f.priority!=="all" && computePriorityRaw(t)!==f.priority) return false;
+    if(f.search){
+      var c = clientById(t.clientId);
+      var s = f.search.toLowerCase();
+      var hay = (c.name+" "+c.phone+" "+t.operator).toLowerCase();
+      if(hay.indexOf(s)===-1) return false;
+    }
+    return true;
+  }).sort(function(a,b){
+    var pr = {critical:0, high:1, normal:2};
+    var pa = pr[computePriorityRaw(a)], pb = pr[computePriorityRaw(b)];
+    if(pa!==pb) return pa-pb;
+    return b.date-a.date;
+  });
+}
+
+function csKpis(){
+  var open = STATE.tickets.filter(function(t){return t.status!=="Решено";});
+  var crit = open.filter(function(t){return computePriorityRaw(t)==="critical";});
+  var today = STATE.tickets.filter(function(t){
+    return t.status==="Решено" && t.journey.length && t.journey[t.journey.length-1].date.toDateString()===NOW.toDateString();
+  });
+  var resolved30 = STATE.tickets.filter(function(t){ return t.status==="Решено" && inLastDays(t,30,0); });
+  var fcr30 = resolved30.length ? resolved30.filter(function(t){return t.fcr;}).length/resolved30.length : 0;
+  return {open:open.length, crit:crit.length, today:today.length, fcr:fcr30};
+}
+
+function queueRowsHtml(){
+  var list = filteredQueue();
+  if(!list.length) return '<tr><td colspan="8"><div class="empty">Ничего не найдено по заданным фильтрам</div></td></tr>';
+  return list.map(function(t){
+    var c = clientById(t.clientId);
+    var myCount = ticketsOf(c.id).length;
+    var pr = computePriorityRaw(t);
+    return '<tr data-row-ticket="'+t.id+'" class="'+(STATE.selectedTicketId===t.id?"selected":"")+'">'+
+      '<td><span class="client-name">'+esc(c.name)+'</span><div class="client-sub">'+myCount+' обращ. · '+esc(c.phone)+'</div></td>'+
+      '<td>'+signalViz(t.npsService)+'</td>'+
+      '<td>'+esc(t.category)+'</td>'+
+      '<td>'+esc(t.channel)+'</td>'+
+      '<td>'+esc(t.operator)+'</td>'+
+      '<td>'+statusBadge(t.status)+'</td>'+
+      '<td>'+priorityBadge(pr)+'</td>'+
+      '<td class="client-sub">'+fmtDate(t.date)+'</td>'+
+      '</tr>';
+  }).join("");
+}
+
+function csViewHtml(){
+  var k = csKpis();
+  var f = STATE.csFilters;
+  var html = '<section class="view active">';
+
+  html += '<div class="grid grid-4">'+
+    '<div class="card kpi"><div class="kpi-label">Открытые обращения</div><div class="kpi-value">'+k.open+'</div></div>'+
+    '<div class="card kpi"><div class="kpi-label">Критичные (вне SLA)</div><div class="kpi-value">'+k.crit+'</div></div>'+
+    '<div class="card kpi"><div class="kpi-label">Решено сегодня</div><div class="kpi-value">'+k.today+'</div></div>'+
+    '<div class="card kpi"><div class="kpi-label">FCR (30 дн.)</div><div class="kpi-value">'+Math.round(k.fcr*100)+'%</div></div>'+
+    '</div>';
+
+  html += '<div class="card"><div class="card-head"><div class="card-title">Очередь обращений</div>'+
+    (f.operator? '<button class="btn secondary small" id="clear-operator-filter">Оператор: '+esc(f.operator)+' ✕</button>':'')+
+    '</div>'+
+    '<div class="filters" style="margin-bottom:14px">'+
+    '<input type="text" id="q-search" placeholder="Поиск: клиент, телефон, оператор" value="'+esc(f.search)+'">'+
+    '<select id="q-status"><option value="all">Все статусы</option><option value="Новое">Новое</option><option value="В работе">В работе</option><option value="Решено">Решено</option></select>'+
+    '<select id="q-category"><option value="all">Все категории</option>'+CATEGORIES.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>';}).join("")+'</select>'+
+    '<select id="q-priority"><option value="all">Любой приоритет</option><option value="critical">Критично</option><option value="high">Высокий</option><option value="normal">Обычный</option></select>'+
+    '</div>'+
+    '<div style="overflow-x:auto"><table><thead><tr><th>Клиент</th><th>NPS</th><th>Категория</th><th>Канал</th><th>Оператор</th><th>Статус</th><th>Приоритет</th><th>Дата</th></tr></thead>'+
+    '<tbody id="queue-tbody">'+queueRowsHtml()+'</tbody></table></div>'+
+    '</div>';
+
+  html += chatWidgetHtml("cs","Аналитик клиентского сервиса","Очередь, периоды, поиск клиента");
+  html += '</section>';
+  return html;
+}
+
+function selectStates(){
+  var q = document.getElementById("q-status"); if(q) q.value = STATE.csFilters.status;
+  var qc = document.getElementById("q-category"); if(qc) qc.value = STATE.csFilters.category;
+  var qp = document.getElementById("q-priority"); if(qp) qp.value = STATE.csFilters.priority;
+}
+
+function wireCsView(){
+  selectStates();
+  document.getElementById("q-search").oninput = function(){ STATE.csFilters.search = this.value; refreshQueue(); };
+  document.getElementById("q-status").onchange = function(){ STATE.csFilters.status = this.value; refreshQueue(); };
+  document.getElementById("q-category").onchange = function(){ STATE.csFilters.category = this.value; refreshQueue(); };
+  document.getElementById("q-priority").onchange = function(){ STATE.csFilters.priority = this.value; refreshQueue(); };
+  var clearOp = document.getElementById("clear-operator-filter");
+  if(clearOp) clearOp.onclick = function(){ STATE.csFilters.operator=null; render(); };
+  bindQueueRowClicks();
+  wireChatWidget("cs");
+}
+
+function refreshQueue(){
+  var tbody = document.getElementById("queue-tbody");
+  tbody.innerHTML = queueRowsHtml();
+  bindQueueRowClicks();
+}
+function bindQueueRowClicks(){
+  document.querySelectorAll('[data-row-ticket]').forEach(function(row){
+    row.onclick = function(){ STATE.selectedTicketId = this.dataset.rowTicket; renderOverlays(); refreshQueue(); };
+  });
+}
+
+/* =========================================================================
+   OVERLAYS: ticket drawer + client 360 modal
+   ========================================================================= */
+function renderOverlays(){
+  var root = document.getElementById("overlay-root");
+  root.innerHTML = "";
+  var hasDrawer = STATE.role==="cs" && STATE.selectedTicketId;
+  var hasModal = STATE.client360Id;
+  if(!hasDrawer && !hasModal) return;
+
+  var bg = document.createElement("div");
+  bg.className = "overlay-bg";
+  bg.onclick = function(){
+    STATE.selectedTicketId = null; STATE.client360Id = null; STATE.client360TicketId = null;
+    renderOverlays();
+    if(STATE.role==="cs") refreshQueue();
+  };
+  root.appendChild(bg);
+
+  if(hasDrawer){
+    var t = ticketById(STATE.selectedTicketId);
+    if(t){
+      var d = document.createElement("div");
+      d.className = "drawer";
+      d.innerHTML = ticketDrawerHtml(t);
+      root.appendChild(d);
+      wireTicketDrawer(t);
+    }
+  }
+  if(hasModal){
+    var c = clientById(STATE.client360Id);
+    if(c){
+      var m = document.createElement("div");
+      m.className = "modal";
+      m.innerHTML = client360Html(c);
+      root.appendChild(m);
+      document.getElementById("modal-close").onclick = function(){ STATE.client360Id=null; STATE.client360TicketId=null; renderOverlays(); };
+    }
+  }
+}
+
+function ticketDrawerHtml(t){
+  var c = clientById(t.clientId);
+  var html = '<div class="drawer-head"><div><div class="card-title">'+t.id+'</div><div class="card-sub">'+esc(c.name)+' · '+fmtDateTime(t.date)+'</div></div>'+
+    '<button class="icon-btn" id="drawer-close">✕</button></div>'+
+    '<div class="drawer-body">';
+
+  html += '<div class="section-label">Клиент</div>'+
+    '<div class="mini-hist"><div class="mini-hist-row"><span>'+esc(c.name)+'</span><a class="link" id="open-360">Профиль 360° →</a></div></div>';
+
+  html += '<div class="section-label">Оценки и контекст</div>'+
+    '<div class="grid grid-3" style="gap:10px">'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">NPS сервис</div>'+signalViz(t.npsService)+'</div>'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">NPS оператора</div>'+signalViz(t.npsOperator)+'</div>'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">Приоритет</div>'+priorityBadge(computePriorityRaw(t))+'</div>'+
+    '</div>';
+
+  html += '<div class="section-label">Комментарий клиента</div><p style="color:var(--text-muted)">«'+esc(t.comment)+'»</p>';
+
+  html += '<div class="section-label">Редактирование</div>';
+  html += '<div class="field"><label>Категория (root cause)</label><select id="edit-category">'+
+    CATEGORIES.concat(["Другое"]).map(function(cat){ return '<option value="'+esc(cat)+'"'+(cat===t.category?" selected":"")+'>'+esc(cat)+'</option>'; }).join("")+
+    '</select></div>';
+  html += '<div class="field"><label>Оператор</label><select id="edit-operator">'+
+    OPERATORS.map(function(o){ return '<option value="'+esc(o)+'"'+(o===t.operator?" selected":"")+'>'+esc(o)+'</option>'; }).join("")+
+    '</select></div>';
+  html += '<div class="field"><label>Статус</label><select id="edit-status">'+
+    ["Новое","В работе","Решено"].map(function(s){ return '<option value="'+s+'"'+(s===t.status?" selected":"")+'>'+s+'</option>'; }).join("")+
+    '</select></div>';
+  html += '<div class="field"><label>Заметка о решении (видна клиенту)</label><textarea id="edit-note" placeholder="Опишите, как решён вопрос...">'+esc(t.resolutionNote)+'</textarea></div>';
+  html += '<div class="field"><label style="display:flex;align-items:center;gap:8px;font-weight:650;color:var(--text)"><input type="checkbox" id="edit-fcr" '+(t.fcr?"checked":"")+' style="width:16px;height:16px"> Решено с первого обращения (FCR)</label></div>';
+
+  html += '<div class="section-label">Путь решения</div>'+renderTimeline(t.journey);
+
+  html += '</div><div class="drawer-foot"><button class="btn secondary" id="drawer-cancel">Отмена</button><button class="btn" id="drawer-save">Сохранить</button></div>';
+  return html;
+}
+
+function wireTicketDrawer(t){
+  function closeDrawer(){ STATE.selectedTicketId=null; renderOverlays(); refreshQueue(); }
+  document.getElementById("drawer-close").onclick = closeDrawer;
+  document.getElementById("drawer-cancel").onclick = closeDrawer;
+  document.getElementById("open-360").onclick = function(){ STATE.client360Id = t.clientId; STATE.client360TicketId = t.id; renderOverlays(); };
+  document.getElementById("drawer-save").onclick = function(){
+    var newCategory = document.getElementById("edit-category").value;
+    var newOperator = document.getElementById("edit-operator").value;
+    var newStatus = document.getElementById("edit-status").value;
+    var newNote = document.getElementById("edit-note").value.trim();
+    var newFcr = document.getElementById("edit-fcr").checked;
+
+    t.category = newCategory;
+    t.operator = newOperator;
+    t.fcr = newFcr;
+
+    if(newStatus !== t.status){
+      if(newStatus==="В работе" && t.journey.filter(function(s){return s.type==="Принято в работу";}).length===0){
+        t.journey.push({type:"Принято в работу", date:new Date(NOW.getTime()), responsible:newOperator, channel:t.channel, note:""});
+      }
+      if(newStatus==="Решено"){
+        t.journey.push({type:"Решено", date:new Date(NOW.getTime()), responsible:newOperator, channel:t.channel, note:newNote||"Обращение закрыто оператором."});
+      }
+      t.status = newStatus;
+    }
+    t.resolutionNote = newNote;
+
+    var c = clientById(t.clientId);
+    var histEntry = c.contactHistory.filter(function(h){return h.ticketId===t.id;})[0];
+    if(histEntry) histEntry.outcome = t.status;
+
+    persist();
+    toast("Обращение "+t.id+" обновлено и синхронизировано");
+    closeDrawer();
+  };
+}
+
+function client360Html(c){
+  var ts = ticketsOf(c.id).sort(function(a,b){return b.date-a.date;});
+  var fcrShare = ts.length ? ts.filter(function(t){return t.status==="Решено" && t.fcr;}).length / Math.max(1,ts.filter(function(t){return t.status==="Решено";}).length) : 0;
+  var channelsUsed = {}; c.contactHistory.forEach(function(h){channelsUsed[h.channel]=1;});
+  var npsAvgAll = avg(c.npsHistory.map(function(h){return h.score;}));
+  var focusTicket = STATE.client360TicketId ? ticketById(STATE.client360TicketId) : ts[0];
+
+  var html = '<div class="modal-head"><div><div class="card-title">Профиль клиента 360° — '+esc(c.name)+'</div><div class="card-sub">'+esc(c.id)+' · '+esc(c.phone)+'</div></div>'+
+    '<button class="icon-btn" id="modal-close">✕</button></div>';
+  html += '<div class="modal-body">';
+
+  html += '<div class="grid grid-4" style="gap:10px;margin-bottom:14px">'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">Тариф</div><div style="font-weight:700">'+esc(c.tariff)+'</div></div>'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">Сегмент</div><div style="font-weight:700">'+esc(c.segment)+'</div></div>'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">Клиент с</div><div style="font-weight:700">'+fmtMonthYear(c.dateStart)+'</div></div>'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">Каналов</div><div style="font-weight:700">'+Object.keys(channelsUsed).length+'</div></div>'+
+    '</div>';
+
+  html += '<div class="grid grid-4" style="gap:10px;margin-bottom:6px">'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">Всего обращений</div><div style="font-weight:700">'+ts.length+'</div></div>'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">Средний NPS</div><div style="font-weight:700">'+(c.npsHistory.length?npsAvgAll.toFixed(1):"—")+'</div></div>'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">FCR</div><div style="font-weight:700">'+Math.round(fcrShare*100)+'%</div></div>'+
+    '<div class="card" style="padding:10px"><div class="kpi-label">Открытых</div><div style="font-weight:700">'+ts.filter(function(t){return t.status!=="Решено";}).length+'</div></div>'+
+    '</div>';
+
+  if(c.npsHistory.length>1){
+    html += '<div class="section-label">История оценок NPS</div>'+lineChartSvg(c.npsHistory.map(function(h){ return {label: pad(h.date.getDate())+"."+pad(h.date.getMonth()+1), value:h.score}; }).slice(-10));
+  }
+
+  if(focusTicket){
+    html += '<div class="section-label">Путь решения обращения '+focusTicket.id+'</div>'+renderTimeline(focusTicket.journey);
+  }
+
+  html += '<div class="section-label">Полная история контактов (все каналы)</div>';
+  html += '<table><thead><tr><th>Дата</th><th>Канал</th><th>Тема</th><th>Итог</th></tr></thead><tbody>'+
+    c.contactHistory.map(function(h){
+      return '<tr'+(h.ticketId?' data-focus-ticket="'+h.ticketId+'"':'')+'><td class="client-sub">'+fmtDate(h.date)+'</td><td>'+esc(h.channel)+'</td><td>'+esc(h.topic)+'</td><td>'+esc(h.outcome)+'</td></tr>';
+    }).join("")+
+    '</tbody></table>';
+
+  html += '</div>';
+  return html;
+}
+
+/* =========================================================================
+   INIT
+   ========================================================================= */
+persist();
+render();
+
+})();
+</script>
+</body>
+</html>
